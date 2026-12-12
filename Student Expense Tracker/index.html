@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Expense Tracker</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+
+        <a href="#dashboard" class="brand">
+            <span class="brand-icon">৳</span>
+            <span class="brand-name">Expense Tracker</span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <nav class="sidebar-nav">
+            <a href="#dashboard" class="nav-link active">
+                <span>▦</span> Dashboard
+            </a>
+
+            <a href="#analytics" class="nav-link">
+                <span>▥</span> Analytics
+            </a>
+
+            <a href="#budget" class="nav-link">
+                <span>◷</span> Monthly Budget
+            </a>
+
+            <a href="#transactions" class="nav-link">
+                <span>↕</span> Transactions
+            </a>
+
+            <a href="#add-transaction" class="nav-link">
+                <span>＋</span> Add Transaction
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-tip">
+                <span class="tip-icon">✦</span>
+                <h4>Smart Spending</h4>
+                <p>Track your expenses and build better money habits.</p>
+            </div>
+
+            <!-- Student Profile Button -->
+            <button type="button" id="open-profile" class="sidebar-footer">
+                <span class="profile-avatar">S</span>
+
+                <span class="profile-info">
+                    <strong id="sidebar-student-name">Student Account</strong>
+                    <small>View Student Profile</small>
+                </span>
+
+                <span class="profile-arrow">›</span>
+            </button>
+
+            <!-- Settings Button -->
+            <button type="button" id="open-settings" class="sidebar-settings">
+                <span>⚙</span>
+                <span>Settings</span>
+            </button>
+
+        </div>
+    </aside>
+
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Top Header -->
+        <header class="topbar">
+
+            <div>
+                <p class="topbar-greeting">PERSONAL FINANCE</p>
+                <h1>Dashboard</h1>
+                <span id="current-month" class="month-badge"></span>
+            </div>
+
+            <div class="header-actions">
+
+                <button type="button" id="theme-toggle" class="theme-toggle">
+                    ☾ <span>Dark Mode</span>
+                </button>
+
+                <button type="button" id="reset-data" class="reset-btn">
+                    ↻ <span>Reset Data</span>
+                </button>
+
+            </div>
+        </header>
+
+
+        <!-- Dashboard -->
+        <section id="dashboard">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Financial Overview</h2>
+                    <p>Here is what's happening with your money.</p>
+                </div>
+            </div>
+
+            <!-- Balance Card -->
+            <section class="balance-section">
+                <div>
+                    <small>YOUR TOTAL BALANCE</small>
+                    <h1 id="balance">৳ 0</h1>
+                    <p class="balance-caption">Your current financial position</p>
+                </div>
+
+                <div class="balance-decoration">৳</div>
+            </section>
+
+
+            <!-- Summary Cards -->
+            <section class="summary">
+
+                <div class="summary-income">
+                    <div class="summary-icon">↗</div>
+                    <span>POCKET MONEY</span>
+                    <p id="money-plus">৳ 0</p>
+                    <small>Total income</small>
+                </div>
+
+                <div class="summary-expense">
+                    <div class="summary-icon">↘</div>
+                    <span>TOTAL EXPENSE</span>
+                    <p id="money-minus">৳ 0</p>
+                    <small>Total spending</small>
+                </div>
+
+            </section>
+
+
+            <!-- Student Widgets -->
+            <section class="student-widgets">
+
+                <div class="widget-card">
+
+                    <div class="widget-top">
+                        <small>🍽️ MEAL COUNT</small>
+                        <span class="widget-icon">🍴</span>
+                    </div>
+
+                    <div class="meal-controls">
+                        <span id="meal-count">0 Meals</span>
+                        <button type="button" class="btn-meal">+1 Meal</button>
+                    </div>
+
+                    <small id="meal-rate-info" class="widget-description">
+                        Meal Cost: ৳ 0 • Est. Rate: ৳ 0/meal
+                    </small>
+
+                </div>
+
+                <div class="widget-card">
+
+                    <div class="widget-top">
+                        <small>⚠️ FRIEND DUE / LOAN</small>
+                        <span class="widget-icon">💳</span>
+                    </div>
+
+                    <p id="loan-total">৳ 0</p>
+                    <small class="widget-description">Total outstanding amount</small>
+
+                </div>
+
+            </section>
+
+
+            <!-- Monthly Report -->
+            <section class="monthly-report">
+
+                <div class="report-heading">
+                    <div>
+                        <h3>Monthly Report</h3>
+                        <p>Check your monthly financial summary.</p>
+                    </div>
+
+                    <span class="report-icon">▤</span>
+                </div>
+
+                <label for="report-month">Select Month</label>
+                <input type="month" id="report-month">
+
+                <div class="report-grid">
+
+                    <div class="report-item">
+                        <small>Income</small>
+                        <strong id="report-income">৳ 0</strong>
+                    </div>
+
+                    <div class="report-item">
+                        <small>Expense</small>
+                        <strong id="report-expense">৳ 0</strong>
+                    </div>
+
+                    <div class="report-item">
+                        <small>Balance</small>
+                        <strong id="report-balance">৳ 0</strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </section>
+
+
+        <!-- Analytics -->
+        <section id="analytics" class="charts-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Financial Analytics</h2>
+                    <p>Visual overview of your income and expenses.</p>
+                </div>
+
+                <span class="section-tag">OVERVIEW</span>
+            </div>
+
+            <div class="charts-grid">
+
+                <div class="chart-card">
+                    <div class="chart-title">
+                        <h3>Expense by Category</h3>
+                        <span>◉</span>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="expenseCategoryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="chart-title">
+                        <h3>Income vs Expense</h3>
+                        <span>▥</span>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="incomeExpenseChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card monthly-chart-card">
+                    <div class="chart-title">
+                        <h3>Monthly Income & Expense</h3>
+                        <span>⌁</span>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="monthlyTrendChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- Budget -->
+        <section id="budget" class="budget-section">
+
+            <div class="budget-header">
+                <div>
+                    <span class="section-tag">FINANCIAL PLANNING</span>
+                    <h3>Monthly Budget</h3>
+                    <p>Manage your monthly spending limit.</p>
+                </div>
+
+                <span id="budget-status" class="budget-status">
+                    No Budget Set
+                </span>
+            </div>
+
+            <div class="budget-input-group">
+                <label for="budget-amount">Set Monthly Budget (৳)</label>
+
+                <div class="budget-input-row">
+                    <input
+                        type="number"
+                        id="budget-amount"
+                        placeholder="Enter your monthly budget"
+                        min="1"
+                        step="1"
+                    >
+
+                    <button type="button" id="save-budget">Save Budget</button>
+                </div>
+            </div>
+
+            <div class="budget-progress-info">
+
+                <div>
+                    <small>Spent</small>
+                    <strong id="budget-spent">৳ 0</strong>
+                </div>
+
+                <div>
+                    <small>Remaining</small>
+                    <strong id="budget-remaining">৳ 0</strong>
+                </div>
+
+                <div>
+                    <small>Budget</small>
+                    <strong id="budget-total">৳ 0</strong>
+                </div>
+
+            </div>
+
+            <div class="budget-progress-track">
+                <div id="budget-progress-bar" class="budget-progress-bar"></div>
+            </div>
+
+            <p id="budget-message" class="budget-message">
+                Set a budget to track your monthly expenses.
+            </p>
+
+        </section>
+
+
+        <!-- Transactions -->
+        <section id="transactions" class="transactions-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Recent Transactions</h2>
+                    <p>Manage and review your money activities.</p>
+                </div>
+            </div>
+
+            <div class="tx-toolbar">
+                <input
+                    type="search"
+                    id="tx-search"
+                    class="tx-search-input"
+                    placeholder="Search description or category..."
+                >
+                <input
+                    type="date"
+                    id="tx-date-filter"
+                    class="tx-date-input"
+                    title="Filter by date"
+                >
+                <button type="button" id="clear-tx-filters" class="clear-filter-btn">
+                    Clear
+                </button>
+            </div>
+
+            <div class="filters">
+                <button class="filter-btn active" data-filter="All">All</button>
+                <button class="filter-btn" data-filter="Mess/Meal">Mess/Meal</button>
+                <button class="filter-btn" data-filter="Rent/Bills">Rent/Bills</button>
+                <button class="filter-btn" data-filter="Snacks">Snacks</button>
+                <button class="filter-btn" data-filter="Extra / Misc">Extra / Misc</button>
+                <button class="filter-btn" data-filter="Due/Loan">Due/Loan</button>
+            </div>
+
+            <ul class="list" id="history-list"></ul>
+
+        </section>
+
+
+        <!-- Add Transaction -->
+        <section id="add-transaction" class="form-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Add Transaction</h2>
+                    <p>Record your income or expenses.</p>
+                </div>
+
+                <span class="section-tag">NEW ENTRY</span>
+            </div>
+
+            <form id="form">
+
+                <div class="form-group">
+                    <label for="text">Description</label>
+
+                    <input
+                        type="text"
+                        id="text"
+                        placeholder="Enter description..."
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="amount">Amount (৳)</label>
+
+                    <input
+                        type="number"
+                        id="amount"
+                        placeholder="Enter amount..."
+                        min="0.01"
+                        step="0.01"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="category">Category</label>
+
+                    <select id="category" required>
+                        <option value="Pocket Money">Pocket Money (Income)</option>
+                        <option value="Mess/Meal">Mess/Meal (Expense)</option>
+                        <option value="Rent/Bills">Rent/Bills (Expense)</option>
+                        <option value="Snacks">Snacks & Transport (Expense)</option>
+                        <option value="Extra / Misc">Extra / Misc (Expense)</option>
+                        <option value="Due/Loan">Friend Due / Loan</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="submit-btn">＋ Add Entry</button>
+
+                <button
+                    type="button"
+                    id="cancel-edit"
+                    class="cancel-btn"
+                    hidden
+                >
+                    Cancel Edit
+                </button>
+
+            </form>
+
+        </section>
+
+
+        <!-- Student Profile Modal -->
+        <div id="profile-modal" class="modal-overlay" hidden>
+
+            <div class="modal-card">
+
+                <div class="modal-header">
+                    <div>
+                        <span class="modal-eyebrow">YOUR ACCOUNT</span>
+                        <h2>Student Profile</h2>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="modal-close"
+                        data-close-modal="profile-modal"
+                        aria-label="Close"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <div class="profile-modal-avatar">S</div>
+
+                <form id="profile-form">
+
+                    <div class="form-group">
+                        <label for="student-name">Student Name</label>
+                        <input
+                            type="text"
+                            id="student-name"
+                            placeholder="Enter your full name"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="student-track">Student Category</label>
+                        <select id="student-track">
+                            <option value="general">School / College</option>
+                            <option value="university">University</option>
+                            <option value="polytechnic">Polytechnic</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="student-institute" id="institute-label">School / College Name</label>
+                        <input
+                            type="text"
+                            id="student-institute"
+                            placeholder="Enter your school or college name"
+                        >
+                    </div>
+
+                    <div class="form-group" id="department-group">
+                        <label for="student-department" id="department-label">Group / Department (Optional)</label>
+                        <input
+                            type="text"
+                            id="student-department"
+                            placeholder="e.g. Science, Arts, Commerce, or Department"
+                        >
+                    </div>
+
+                    <div class="form-group" id="level-group">
+                        <label for="student-level" id="level-label">Class / Year</label>
+                        <select id="student-level">
+                            <option value="">Select Class / Year</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        Save Profile
+                    </button>
+
+                </form>
+
+            </div>
+        </div>
+
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="modal-overlay" hidden>
+
+            <div class="modal-card">
+
+                <div class="modal-header">
+                    <div>
+                        <span class="modal-eyebrow">PREFERENCES</span>
+                        <h2>Settings</h2>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="modal-close"
+                        data-close-modal="settings-modal"
+                        aria-label="Close"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <div class="settings-group">
+
+                    <div class="settings-info">
+                        <strong>Currency</strong>
+                        <small>Choose your preferred currency.</small>
+                    </div>
+
+                    <select id="currency-setting">
+                        <option value="BDT">৳ BDT - Bangladeshi Taka</option>
+                        <option value="USD">$ USD - US Dollar</option>
+                    </select>
+
+                </div>
+
+                <div class="settings-group">
+
+                    <div class="settings-info">
+                        <strong>Appearance</strong>
+                        <small>Choose how the application looks.</small>
+                    </div>
+
+                    <select id="appearance-setting">
+                        <option value="light">Light Mode</option>
+                        <option value="dark">Dark Mode</option>
+                    </select>
+
+                </div>
+
+                <button type="button" id="save-settings" class="submit-btn">
+                    Save Settings
+                </button>
+
+            </div>
+        </div>
+
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Student Expense Tracker</p>
+            <small>Manage your money. Build better habits.</small>
+        </footer>
+
+    </main>
+</div>
+
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="script.js"></script>
+
+</body>
+</html>
