@@ -1,6 +1,42 @@
 // ===================================
-// 1. DOM ELEMENTS
+// 1. FIREBASE CONFIGURATION & INIT
 // ===================================
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBqz8BSXuvi1mm7E-Oi65GdMqXRyvzNmZU",
+  authDomain: "student-expense-tracker-3964a.firebaseapp.com",
+  projectId: "student-expense-tracker-3964a",
+  storageBucket: "student-expense-tracker-3964a.firebasestorage.app",
+  messagingSenderId: "815477683663",
+  appId: "1:815477683663:web:0b066d751b738248564eba",
+  measurementId: "G-X9TZKCNRBP"
+};
+
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+
+// ===================================
+// 2. DOM ELEMENTS
+// ===================================
+
+// Auth Elements
+const authScreen = document.getElementById("auth-screen");
+const appShell = document.getElementById("app-shell");
+const showLoginBtn = document.getElementById("show-login");
+const showSignupBtn = document.getElementById("show-signup");
+const authForm = document.getElementById("auth-form");
+const authNameGroup = document.getElementById("auth-name-group");
+const authNameInput = document.getElementById("auth-name");
+const authEmailInput = document.getElementById("auth-email");
+const authPasswordInput = document.getElementById("auth-password");
+const authSubmitBtn = document.getElementById("auth-submit");
+const authMessageEl = document.getElementById("auth-message");
+const logoutBtn = document.getElementById("logout-btn");
 
 // Summary Elements
 const balanceEl = document.getElementById("balance");
@@ -76,21 +112,10 @@ const saveSettingsBtn = document.getElementById("save-settings");
 
 
 // ===================================
-// 2. LOCAL STORAGE KEYS
+// 3. LOCAL THEME CACHE & CURRENT MONTH
 // ===================================
 
-const TRANSACTIONS_KEY = "mess_transactions";
-const MEAL_COUNT_KEY = "mess_meal_count";
-const THEME_KEY = "mess_theme";
-const BUDGET_KEY = "mess_monthly_budgets";
-
-const PROFILE_KEY = "mess_student_profile";
-const SETTINGS_KEY = "mess_app_settings";
-
-
-// ===================================
-// 3. CURRENT MONTH
-// ===================================
+const THEME_CACHE_KEY = "mess_theme_cache";
 
 const now = new Date();
 
@@ -111,109 +136,283 @@ reportMonthInput.value = currentMonth;
 
 
 // ===================================
-// 4. LOAD DATA
+// 4. APPLICATION STATE & LISTENERS
 // ===================================
 
-function loadTransactions() {
-    try {
-        const data = JSON.parse(
-            localStorage.getItem(TRANSACTIONS_KEY)
-        );
+let currentUser = null;
+let unsubscribeTransactions = null;
+let unsubscribeUserDoc = null;
 
-        if (!Array.isArray(data)) return [];
-
-        return data.map(item => ({
-            ...item,
-            settled: Boolean(item.settled),
-            date: item.date || new Date(
-                Number(item.id) || Date.now()
-            ).toISOString().slice(0, 10)
-        }));
-    } catch (error) {
-        console.error("Transaction loading error:", error);
-        return [];
-    }
-}
-
-
-function loadBudgets() {
-    try {
-        const data = JSON.parse(
-            localStorage.getItem(BUDGET_KEY)
-        );
-
-        return data && typeof data === "object" && !Array.isArray(data)
-            ? data
-            : {};
-    } catch (error) {
-        console.error("Budget loading error:", error);
-        return {};
-    }
-}
-
-
-function loadProfile() {
-    try {
-        const data = JSON.parse(
-            localStorage.getItem(PROFILE_KEY)
-        );
-
-        return data && typeof data === "object"
-            ? data
-            : {};
-    } catch (error) {
-        console.error("Profile loading error:", error);
-        return {};
-    }
-}
-
-
-function loadSettings() {
-    try {
-        const data = JSON.parse(
-            localStorage.getItem(SETTINGS_KEY)
-        );
-
-        if (!data || typeof data !== "object") {
-            return {
-                currency: "BDT",
-                appearance: localStorage.getItem(THEME_KEY) || "light"
-            };
-        }
-
-        return {
-            currency: data.currency === "USD" ? "USD" : "BDT",
-            appearance: data.appearance === "dark" ? "dark" : "light"
-        };
-    } catch (error) {
-        console.error("Settings loading error:", error);
-
-        return {
-            currency: "BDT",
-            appearance: localStorage.getItem(THEME_KEY) || "light"
-        };
-    }
-}
-
-
-// Application State
-let transactions = loadTransactions();
-let budgets = loadBudgets();
-
-let mealCount =
-    Number.parseInt(localStorage.getItem(MEAL_COUNT_KEY), 10) || 0;
+let transactions = [];
+let budgets = {};
+let mealCount = 0;
 
 let currentFilter = "All";
 let searchQuery = "";
 let selectedDateFilter = "";
 let editingId = null;
+let isSignupMode = false;
 
-let studentProfile = loadProfile();
-let appSettings = loadSettings();
+let studentProfile = {};
+let appSettings = {
+    currency: "BDT",
+    appearance: localStorage.getItem(THEME_CACHE_KEY) === "dark" ? "dark" : "light"
+};
+
+
+function clearRealtimeListeners() {
+    if (typeof unsubscribeTransactions === "function") {
+        unsubscribeTransactions();
+        unsubscribeTransactions = null;
+    }
+    if (typeof unsubscribeUserDoc === "function") {
+        unsubscribeUserDoc();
+        unsubscribeUserDoc = null;
+    }
+}
+
+
+function resetLocalUserState() {
+    transactions = [];
+    budgets = {};
+    mealCount = 0;
+    studentProfile = {};
+    currentFilter = "All";
+    searchQuery = "";
+    selectedDateFilter = "";
+    editingId = null;
+
+    if (txSearchInput) txSearchInput.value = "";
+    if (txDateFilterInput) txDateFilterInput.value = "";
+    filterBtns.forEach(btn => btn.classList.toggle("active", btn.dataset.filter === "All"));
+    resetForm();
+}
 
 
 // ===================================
-// 5. MONEY FORMATTER
+// 5. AUTHENTICATION (SIGNUP / LOGIN / LOGOUT)
+// ===================================
+
+function setAuthMode(signup) {
+    isSignupMode = signup;
+    showLoginBtn.classList.toggle("active", !signup);
+    showSignupBtn.classList.toggle("active", signup);
+    authNameGroup.hidden = !signup;
+    authNameInput.required = signup;
+    authSubmitBtn.textContent = signup ? "Create Account" : "Login";
+    authPasswordInput.autocomplete = signup ? "new-password" : "current-password";
+    setAuthMessage("");
+}
+
+
+function setAuthMessage(msg, isSuccess = false) {
+    if (!authMessageEl) return;
+    authMessageEl.textContent = msg;
+    authMessageEl.classList.toggle("success", isSuccess);
+}
+
+
+function getFriendlyAuthError(error) {
+    const code = error?.code || "";
+    switch (code) {
+        case "auth/email-already-in-use":
+            return "এই ইমেইল দিয়ে আগেই একটি অ্যাকাউন্ট তৈরি করা আছে।";
+        case "auth/invalid-email":
+            return "সঠিক ইমেইল ঠিকানা লিখুন।";
+        case "auth/weak-password":
+            return "পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।";
+        case "auth/user-not-found":
+        case "auth/wrong-password":
+        case "auth/invalid-credential":
+            return "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।";
+        case "auth/network-request-failed":
+            return "ইন্টারনেট সংযোগ পরীক্ষা করুন।";
+        default:
+            return error?.message || "প্রবেশ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।";
+    }
+}
+
+
+showLoginBtn.addEventListener("click", () => setAuthMode(false));
+showSignupBtn.addEventListener("click", () => setAuthMode(true));
+
+
+authForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const email = authEmailInput.value.trim();
+    const password = authPasswordInput.value;
+    const fullName = authNameInput.value.trim();
+
+    if (!email || !password) {
+        setAuthMessage("ইমেইল ও পাসওয়ার্ড দিন।");
+        return;
+    }
+
+    authSubmitBtn.disabled = true;
+    setAuthMessage(isSignupMode ? "অ্যাকাউন্ট তৈরি হচ্ছে..." : "লগইন হচ্ছে...", true);
+
+    try {
+        if (isSignupMode) {
+            const cred = await auth.createUserWithEmailAndPassword(email, password);
+            const uid = cred.user.uid;
+            const defaultName = fullName || email.split("@")[0];
+
+            await cred.user.updateProfile({ displayName: defaultName });
+
+            await db.collection("users").doc(uid).set({
+                email: email,
+                profile: { name: defaultName },
+                budgets: {},
+                mealCount: 0,
+                settings: {
+                    currency: "BDT",
+                    appearance: appSettings.appearance
+                },
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            setAuthMessage("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!", true);
+        } else {
+            await auth.signInWithEmailAndPassword(email, password);
+            setAuthMessage("লগইন সফল হয়েছে!", true);
+        }
+
+        authForm.reset();
+    } catch (error) {
+        setAuthMessage(getFriendlyAuthError(error), false);
+    } finally {
+        authSubmitBtn.disabled = false;
+    }
+});
+
+
+if (logoutBtn) {
+    logoutBtn.addEventListener("click", async function () {
+        clearRealtimeListeners();
+        resetLocalUserState();
+        await auth.signOut();
+    });
+}
+
+
+auth.onAuthStateChanged(function (user) {
+    clearRealtimeListeners();
+
+    if (!user) {
+        currentUser = null;
+        resetLocalUserState();
+        renderAllUI();
+        appShell.hidden = true;
+        authScreen.hidden = false;
+        setAuthMode(false);
+        return;
+    }
+
+    currentUser = user;
+    authScreen.hidden = true;
+    appShell.hidden = false;
+    setAuthMessage("");
+
+    subscribeToUserData(user);
+    subscribeToTransactions(user.uid);
+});
+
+
+// ===================================
+// 6. FIRESTORE REAL-TIME SYNC
+// ===================================
+
+function subscribeToUserData(user) {
+    const userRef = db.collection("users").doc(user.uid);
+
+    unsubscribeUserDoc = userRef.onSnapshot(function (docSnap) {
+        if (!docSnap.exists) {
+            const fallbackName = user.displayName || user.email.split("@")[0] || "Student Account";
+            studentProfile = { name: fallbackName };
+            budgets = {};
+            mealCount = 0;
+            appSettings = {
+                currency: "BDT",
+                appearance: localStorage.getItem(THEME_CACHE_KEY) === "dark" ? "dark" : "light"
+            };
+
+            userRef.set({
+                email: user.email,
+                profile: studentProfile,
+                budgets: budgets,
+                mealCount: mealCount,
+                settings: appSettings
+            }, { merge: true }).catch(err => console.error("Init user doc error:", err));
+        } else {
+            const data = docSnap.data() || {};
+
+            studentProfile = (data.profile && typeof data.profile === "object")
+                ? data.profile
+                : { name: user.displayName || user.email.split("@")[0] || "Student Account" };
+
+            budgets = (data.budgets && typeof data.budgets === "object" && !Array.isArray(data.budgets))
+                ? data.budgets
+                : {};
+
+            mealCount = Number.parseInt(data.mealCount, 10) || 0;
+
+            const rawSettings = (data.settings && typeof data.settings === "object") ? data.settings : {};
+            appSettings = {
+                currency: rawSettings.currency === "USD" ? "USD" : "BDT",
+                appearance: rawSettings.appearance === "dark" ? "dark" : "light"
+            };
+        }
+
+        if (currencySetting) currencySetting.value = appSettings.currency;
+        if (appearanceSetting) appearanceSetting.value = appSettings.appearance;
+
+        applyThemeOnly(appSettings.appearance === "dark");
+        updateSidebarProfile();
+        renderAllUI();
+    }, function (error) {
+        console.error("User snapshot error:", error);
+    });
+}
+
+
+function subscribeToTransactions(uid) {
+    unsubscribeTransactions = db
+        .collection("transactions")
+        .where("uid", "==", uid)
+        .onSnapshot(function (snapshot) {
+            const list = [];
+
+            snapshot.forEach(function (doc) {
+                const d = doc.data() || {};
+                const numericAmount = Number(d.amount) || 0;
+                const createdMs = d.createdAt && typeof d.createdAt.toMillis === "function"
+                    ? d.createdAt.toMillis()
+                    : (Number(d.clientTimestamp) || Date.now());
+
+                list.push({
+                    id: doc.id,
+                    uid: d.uid,
+                    text: d.text || "",
+                    amount: numericAmount,
+                    category: d.category || "Extra / Misc",
+                    settled: Boolean(d.settled),
+                    date: d.date || new Date(createdMs).toISOString().slice(0, 10),
+                    clientTimestamp: createdMs
+                });
+            });
+
+            list.sort((a, b) => (b.clientTimestamp || 0) - (a.clientTimestamp || 0));
+            transactions = list;
+            renderAllUI();
+        }, function (error) {
+            console.error("Transactions snapshot error:", error);
+        });
+}
+
+
+// ===================================
+// 7. MONEY FORMATTER
 // ===================================
 
 function formatMoney(value) {
@@ -232,7 +431,7 @@ function formatMoney(value) {
 
 
 // ===================================
-// 6. MEAL COUNTER & MEAL RATE
+// 8. MEAL COUNTER & MEAL RATE
 // ===================================
 
 function updateMealUI() {
@@ -252,24 +451,34 @@ function updateMealUI() {
 }
 
 
-mealBtn.addEventListener("click", function () {
-    mealCount++;
+mealBtn.addEventListener("click", async function () {
+    if (!currentUser) return;
 
-    localStorage.setItem(
-        MEAL_COUNT_KEY,
-        String(mealCount)
-    );
-
+    const nextCount = mealCount + 1;
+    mealCount = nextCount;
     updateMealUI();
+
+    try {
+        await db.collection("users").doc(currentUser.uid).set({
+            mealCount: nextCount
+        }, { merge: true });
+    } catch (error) {
+        console.error("Meal count update error:", error);
+    }
 });
 
 
 // ===================================
-// 7. ADD AND EDIT TRANSACTION
+// 9. ADD AND EDIT TRANSACTION
 // ===================================
 
-form.addEventListener("submit", function (event) {
+form.addEventListener("submit", async function (event) {
     event.preventDefault();
+
+    if (!currentUser) {
+        alert("Please login first.");
+        return;
+    }
 
     const text = textInput.value.trim();
     const rawAmount = Number.parseFloat(amountInput.value);
@@ -287,41 +496,49 @@ form.addEventListener("submit", function (event) {
     const amount =
         category === "Pocket Money" ? rawAmount : -rawAmount;
 
-    if (editingId !== null) {
-        const transaction = transactions.find(
-            item => String(item.id) === String(editingId)
-        );
+    submitBtn.disabled = true;
 
-        if (transaction) {
-            transaction.text = text;
-            transaction.amount = amount;
-            transaction.category = category;
-            if (category !== "Due/Loan") {
-                transaction.settled = false;
-            }
+    try {
+        if (editingId !== null) {
+            const existing = transactions.find(
+                item => String(item.id) === String(editingId)
+            );
+
+            const updatePayload = {
+                text: text,
+                amount: amount,
+                category: category,
+                settled: category === "Due/Loan" ? Boolean(existing?.settled) : false,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            await db.collection("transactions").doc(String(editingId)).update(updatePayload);
+        } else {
+            const nowMs = Date.now();
+            await db.collection("transactions").add({
+                uid: currentUser.uid,
+                text: text,
+                amount: amount,
+                category: category,
+                settled: false,
+                date: new Date(nowMs).toISOString().slice(0, 10),
+                clientTimestamp: nowMs,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
         }
 
-        editingId = null;
-    } else {
-        const newTransaction = {
-            id: Date.now(),
-            text: text,
-            amount: amount,
-            category: category,
-            settled: false,
-            date: new Date().toISOString().slice(0, 10)
-        };
-
-        transactions.unshift(newTransaction);
+        resetForm();
+    } catch (error) {
+        console.error("Transaction save error:", error);
+        alert("Could not save transaction. Please try again.");
+    } finally {
+        submitBtn.disabled = false;
     }
-
-    resetForm();
-    saveAndRender();
 });
 
 
 // ===================================
-// 8. RESET FORM
+// 10. RESET FORM
 // ===================================
 
 function resetForm() {
@@ -336,7 +553,7 @@ cancelEditBtn.addEventListener("click", resetForm);
 
 
 // ===================================
-// 9. RENDER TRANSACTION HISTORY
+// 11. RENDER TRANSACTION HISTORY
 // ===================================
 
 function getFilteredTransactions() {
@@ -443,7 +660,7 @@ function renderList() {
 
 
 // ===================================
-// 10. UPDATE SUMMARY
+// 12. UPDATE SUMMARY
 // ===================================
 
 function updateSummary() {
@@ -469,7 +686,7 @@ function updateSummary() {
 
 
 // ===================================
-// 11. MONTHLY REPORT
+// 13. MONTHLY REPORT
 // ===================================
 
 function getMonthTransactions(month) {
@@ -523,10 +740,12 @@ reportMonthInput.addEventListener("change", function () {
 
 
 // ===================================
-// 12. SETTLE, EDIT AND DELETE DELEGATION
+// 14. SETTLE, EDIT AND DELETE DELEGATION
 // ===================================
 
-historyListEl.addEventListener("click", function (event) {
+historyListEl.addEventListener("click", async function (event) {
+    if (!currentUser) return;
+
     const settleBtn = event.target.closest("[data-settle-id]");
     const editBtn = event.target.closest("[data-edit-id]");
     const deleteBtn = event.target.closest("[data-delete-id]");
@@ -536,8 +755,17 @@ historyListEl.addEventListener("click", function (event) {
         const tx = transactions.find(item => String(item.id) === String(id));
         if (!tx) return;
 
-        tx.settled = !Boolean(tx.settled);
-        saveAndRender();
+        const nextSettled = !Boolean(tx.settled);
+        tx.settled = nextSettled;
+        renderAllUI();
+
+        try {
+            await db.collection("transactions").doc(String(id)).update({
+                settled: nextSettled
+            });
+        } catch (error) {
+            console.error("Settle update error:", error);
+        }
         return;
     }
 
@@ -573,21 +801,22 @@ historyListEl.addEventListener("click", function (event) {
 
         if (!confirmDelete) return;
 
-        transactions = transactions.filter(
-            item => String(item.id) !== String(id)
-        );
+        try {
+            await db.collection("transactions").doc(String(id)).delete();
 
-        if (String(editingId) === String(id)) {
-            resetForm();
+            if (String(editingId) === String(id)) {
+                resetForm();
+            }
+        } catch (error) {
+            console.error("Delete transaction error:", error);
+            alert("Could not delete transaction.");
         }
-
-        saveAndRender();
     }
 });
 
 
 // ===================================
-// 13. CATEGORY, SEARCH & DATE FILTER
+// 15. CATEGORY, SEARCH & DATE FILTER
 // ===================================
 
 filterBtns.forEach(function (button) {
@@ -639,31 +868,44 @@ if (clearTxFiltersBtn) {
 
 
 // ===================================
-// 14. RESET ALL DATA
+// 16. RESET CURRENT USER DATA
 // ===================================
 
-resetBtn.addEventListener("click", function () {
+resetBtn.addEventListener("click", async function () {
+    if (!currentUser) return;
+
     const confirmReset = confirm(
-        "Are you sure? All transactions, meal count and budgets will be deleted!"
+        "Are you sure? All your transactions, meal count and budgets will be deleted!"
     );
 
     if (!confirmReset) return;
 
-    transactions = [];
-    mealCount = 0;
-    budgets = {};
+    try {
+        const snap = await db
+            .collection("transactions")
+            .where("uid", "==", currentUser.uid)
+            .get();
 
-    localStorage.removeItem(TRANSACTIONS_KEY);
-    localStorage.removeItem(MEAL_COUNT_KEY);
-    localStorage.removeItem(BUDGET_KEY);
+        const batch = db.batch();
+        snap.forEach(doc => batch.delete(doc.ref));
 
-    resetForm();
-    saveAndRender();
+        const userRef = db.collection("users").doc(currentUser.uid);
+        batch.set(userRef, {
+            budgets: {},
+            mealCount: 0
+        }, { merge: true });
+
+        await batch.commit();
+        resetForm();
+    } catch (error) {
+        console.error("Reset error:", error);
+        alert("Could not reset data. Please try again.");
+    }
 });
 
 
 // ===================================
-// 15. DARK MODE / LIGHT MODE
+// 17. DARK MODE / LIGHT MODE
 // ===================================
 
 function updateThemeButtonLabel(dark) {
@@ -675,26 +917,37 @@ function updateThemeButtonLabel(dark) {
 }
 
 
-function setTheme(dark) {
+function applyThemeOnly(dark) {
     document.body.classList.toggle("dark-mode", dark);
     updateThemeButtonLabel(dark);
 
     const appearance = dark ? "dark" : "light";
-
-    localStorage.setItem(THEME_KEY, appearance);
-
     appSettings.appearance = appearance;
-
-    localStorage.setItem(
-        SETTINGS_KEY,
-        JSON.stringify(appSettings)
-    );
+    localStorage.setItem(THEME_CACHE_KEY, appearance);
 
     if (appearanceSetting) {
         appearanceSetting.value = appearance;
     }
 
     updateChartTheme();
+}
+
+
+async function setTheme(dark) {
+    applyThemeOnly(dark);
+
+    if (currentUser) {
+        try {
+            await db.collection("users").doc(currentUser.uid).set({
+                settings: {
+                    currency: appSettings.currency,
+                    appearance: appSettings.appearance
+                }
+            }, { merge: true });
+        } catch (error) {
+            console.error("Theme save error:", error);
+        }
+    }
 }
 
 
@@ -707,7 +960,7 @@ themeToggle.addEventListener("click", function () {
 
 
 // ===================================
-// 16. MONTHLY BUDGET TRACKER
+// 18. MONTHLY BUDGET TRACKER
 // ===================================
 
 function updateBudgetUI() {
@@ -774,7 +1027,9 @@ function updateBudgetUI() {
 }
 
 
-saveBudgetBtn.addEventListener("click", function () {
+saveBudgetBtn.addEventListener("click", async function () {
+    if (!currentUser) return;
+
     const selectedMonth = reportMonthInput.value;
     const amount = Number.parseFloat(budgetInput.value);
 
@@ -790,19 +1045,23 @@ saveBudgetBtn.addEventListener("click", function () {
     }
 
     budgets[selectedMonth] = amount;
-
-    localStorage.setItem(
-        BUDGET_KEY,
-        JSON.stringify(budgets)
-    );
-
     updateBudgetUI();
-    alert("Monthly budget saved successfully!");
+
+    try {
+        await db.collection("users").doc(currentUser.uid).set({
+            budgets: budgets
+        }, { merge: true });
+
+        alert("Monthly budget saved successfully!");
+    } catch (error) {
+        console.error("Save budget error:", error);
+        alert("Could not save budget.");
+    }
 });
 
 
 // ===================================
-// 17. STUDENT PROFILE (GENERAL, UNIVERSITY & POLYTECHNIC)
+// 19. STUDENT PROFILE (GENERAL, UNIVERSITY & POLYTECHNIC)
 // ===================================
 
 const trackLevelOptions = {
@@ -893,7 +1152,7 @@ function applyProfileTrackUI(track, savedLevel = "") {
 
 
 function updateSidebarProfile() {
-    const name = studentProfile.name || "Student Account";
+    const name = studentProfile.name || currentUser?.displayName || currentUser?.email || "Student Account";
     const initial = name.trim().charAt(0).toUpperCase() || "S";
 
     if (sidebarStudentName) {
@@ -934,7 +1193,7 @@ if (openProfileBtn && profileModal) {
         const savedTrack = studentProfile.track || "general";
         const savedLevel = studentProfile.level || studentProfile.semester || "";
 
-        studentNameInput.value = studentProfile.name || "";
+        studentNameInput.value = studentProfile.name || currentUser?.displayName || "";
         if (studentTrackSelect) {
             studentTrackSelect.value = savedTrack;
         }
@@ -950,8 +1209,10 @@ if (openProfileBtn && profileModal) {
 
 
 if (profileForm) {
-    profileForm.addEventListener("submit", function (event) {
+    profileForm.addEventListener("submit", async function (event) {
         event.preventDefault();
+
+        if (!currentUser) return;
 
         const name = studentNameInput.value.trim();
         if (!name) {
@@ -962,7 +1223,7 @@ if (profileForm) {
 
         const track = studentTrackSelect ? studentTrackSelect.value : "general";
 
-        studentProfile = {
+        const updatedProfile = {
             name: name,
             track: track,
             department: studentDepartmentInput.value.trim(),
@@ -970,20 +1231,27 @@ if (profileForm) {
             level: studentLevelSelect ? studentLevelSelect.value : ""
         };
 
-        localStorage.setItem(
-            PROFILE_KEY,
-            JSON.stringify(studentProfile)
-        );
-
+        studentProfile = updatedProfile;
         updateSidebarProfile();
-        closeModal(profileModal);
-        alert("Student profile updated successfully!");
+
+        try {
+            await currentUser.updateProfile({ displayName: name });
+            await db.collection("users").doc(currentUser.uid).set({
+                profile: updatedProfile
+            }, { merge: true });
+
+            closeModal(profileModal);
+            alert("Student profile updated successfully!");
+        } catch (error) {
+            console.error("Profile save error:", error);
+            alert("Could not save profile.");
+        }
     });
 }
 
 
 // ===================================
-// 18. APPLICATION SETTINGS
+// 20. APPLICATION SETTINGS
 // ===================================
 
 if (openSettingsBtn && settingsModal) {
@@ -998,7 +1266,7 @@ if (openSettingsBtn && settingsModal) {
 
 
 if (saveSettingsBtn) {
-    saveSettingsBtn.addEventListener("click", function () {
+    saveSettingsBtn.addEventListener("click", async function () {
         const selectedCurrency = currencySetting.value;
         const selectedAppearance = appearanceSetting.value;
 
@@ -1008,13 +1276,22 @@ if (saveSettingsBtn) {
         appSettings.appearance =
             selectedAppearance === "dark" ? "dark" : "light";
 
-        localStorage.setItem(
-            SETTINGS_KEY,
-            JSON.stringify(appSettings)
-        );
+        applyThemeOnly(appSettings.appearance === "dark");
+        renderAllUI();
 
-        setTheme(appSettings.appearance === "dark");
-        saveAndRender();
+        if (currentUser) {
+            try {
+                await db.collection("users").doc(currentUser.uid).set({
+                    settings: {
+                        currency: appSettings.currency,
+                        appearance: appSettings.appearance
+                    }
+                }, { merge: true });
+            } catch (error) {
+                console.error("Settings save error:", error);
+            }
+        }
+
         closeModal(settingsModal);
         alert("Settings saved successfully!");
     });
@@ -1022,7 +1299,7 @@ if (saveSettingsBtn) {
 
 
 // ===================================
-// 19. MODAL CLOSE & SIDEBAR NAV
+// 21. MODAL CLOSE & SIDEBAR NAV
 // ===================================
 
 function closeModal(modal) {
@@ -1069,7 +1346,7 @@ navLinks.forEach(function (link) {
 
 
 // ===================================
-// 20. CHART.JS SETUP
+// 22. CHART.JS SETUP
 // ===================================
 
 let expenseCategoryChart = null;
@@ -1131,7 +1408,7 @@ const doughnutCenterText = {
 
 
 // ===================================
-// 21. INITIALIZE CHARTS
+// 23. INITIALIZE CHARTS
 // ===================================
 
 function initializeCharts() {
@@ -1346,7 +1623,7 @@ function initializeCharts() {
 
 
 // ===================================
-// 22. UPDATE ALL CHARTS
+// 24. UPDATE ALL CHARTS
 // ===================================
 
 function updateCharts() {
@@ -1437,7 +1714,7 @@ function updateCharts() {
 
 
 // ===================================
-// 23. CHART DARK MODE
+// 25. CHART DARK MODE
 // ===================================
 
 function updateChartTheme() {
@@ -1484,15 +1761,10 @@ function updateChartTheme() {
 
 
 // ===================================
-// 24. SAVE AND RENDER
+// 26. RENDER ALL UI & INITIAL SETUP
 // ===================================
 
-function saveAndRender() {
-    localStorage.setItem(
-        TRANSACTIONS_KEY,
-        JSON.stringify(transactions)
-    );
-
+function renderAllUI() {
     updateMealUI();
     renderList();
     updateSummary();
@@ -1501,21 +1773,7 @@ function saveAndRender() {
     updateCharts();
 }
 
-
-// ===================================
-// 25. INITIAL SETUP
-// ===================================
-
 initializeCharts();
-setTheme(appSettings.appearance === "dark");
+applyThemeOnly(appSettings.appearance === "dark");
 updateSidebarProfile();
-
-if (currencySetting) {
-    currencySetting.value = appSettings.currency;
-}
-
-if (appearanceSetting) {
-    appearanceSetting.value = appSettings.appearance;
-}
-
-saveAndRender();
+renderAllUI();
